@@ -32,7 +32,7 @@ public sealed class SettingsForm : Form
     private readonly CheckBox _copyMarkdownCheck = new() { AutoSize = true, Margin = new Padding(6, 8, 3, 3) };
     private readonly DarkTextBox _urlPrefixBox = new() { Width = 300 };
     private readonly DarkComboBox _templatePresetCombo = new() { Width = 220 };
-    private readonly DarkTextBox _templateBox = new() { Width = 420 };
+    private readonly DarkTextBox _templateBox = new() { Width = 400 };   // 라벨 폭과 합쳐 페이지 안에 들어가게
     private readonly DarkTextBox _imageAltBox = new() { Width = 220 };
     private readonly Label _markdownPreviewLabel = new() { AutoSize = true, MaximumSize = new Size(530, 0), Tag = Theme.MutedTag, Margin = new Padding(6, 6, 3, 6) };
     private readonly FlowLayoutPanel _templateRow;   // '직접 입력'일 때만 보인다
@@ -419,7 +419,7 @@ public sealed class SettingsForm : Form
     }
 
     // ── 레이아웃 헬퍼 ──
-    private static Label FieldLabel() => new() { AutoSize = false, Width = 110, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(3, 3, 6, 3), Height = 25 };
+    private static Label FieldLabel() => new() { AutoSize = false, Width = 125, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(3, 3, 6, 3), Height = 25 };
     private static Label HintLabel() => new() { AutoSize = true, Tag = Theme.MutedTag, Margin = new Padding(6, 0, 3, 6) };
 
     /// <summary>페이지 안에서 하위 구획의 제목으로 쓰는 굵은 라벨.</summary>
