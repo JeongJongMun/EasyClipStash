@@ -10,7 +10,11 @@ public class AppConfig
     public string Hotkey { get; set; } = "Ctrl+Alt+V";
     public bool CopyMarkdownToClipboard { get; set; } = true;
     public string MarkdownUrlPrefix { get; set; } = "/assets/img";
-    public string MarkdownTemplate { get; set; } = "![]({url})";
+    public string MarkdownTemplate { get; set; } = "![{alt}]({url})";
+    public string MarkdownImageAlt { get; set; } = "img";
+    // 템플릿의 {width}·{height} 값. null이면 "auto" — 브라우저가 무시해 원본 비율을 유지한다.
+    public int? MarkdownImageWidth { get; set; } = 1000;
+    public int? MarkdownImageHeight { get; set; }
     public Lang Language { get; set; } = L.Default;
     public bool CheckUpdateOnStartup { get; set; } = true;
     public ToastPosition NotificationPosition { get; set; } = ToastPosition.BottomRight;
@@ -103,7 +107,7 @@ public class AppConfig
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        bool changed = MigrateFlatNaming(config, root) | MigrateSavePath(config, root);
+        bool changed = MigrateFlatNaming(config, root) | MigrateSavePath(config, root) | MigrateDefaultTemplate(config, root);
 
         if (changed)
             config.Save();
@@ -140,11 +144,27 @@ public class AppConfig
         return true;
     }
 
+    /// <summary>
+    /// v1.4.x까지: 기본 템플릿이 대체 텍스트 없는 "![]({url})"였다.
+    /// 그대로 두면 설정 창에서 '직접 입력'으로 보이므로 새 기본 프리셋으로 옮긴다.
+    /// </summary>
+    private static bool MigrateDefaultTemplate(AppConfig config, JsonElement root)
+    {
+        if (root.TryGetProperty(nameof(MarkdownImageAlt), out _)) return false;   // 이미 새 형식
+        if (config.MarkdownTemplate != "![]({url})") return false;
+
+        config.MarkdownTemplate = "![{alt}]({url})";
+        return true;
+    }
+
     /// <summary>저장된 파일 경로에 대응하는 블로그용 마크다운 태그를 만든다.</summary>
     public string BuildMarkdown(string savedFilePath)
     {
         string url = MarkdownUrlPrefix.TrimEnd('/') + "/" + Path.GetFileName(savedFilePath);
-        return MarkdownTemplate.Replace("{url}", url);
+        return MarkdownTemplate.Replace("{url}", url)
+            .Replace("{alt}", MarkdownImageAlt)
+            .Replace("{width}", MarkdownImageWidth?.ToString() ?? "auto")
+            .Replace("{height}", MarkdownImageHeight?.ToString() ?? "auto");
     }
 }
 

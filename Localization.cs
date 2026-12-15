@@ -67,6 +67,18 @@ public static class L
               : "Click the box, then press your key combination (e.g. Ctrl+Alt+V)";
     public static string UrlPrefixLabel => Ko ? "URL 경로" : "URL path";
     public static string TemplateLabel => Ko ? "템플릿" : "Template";
+    public static string TemplateCustom => Ko ? "직접 입력" : "Custom";
+    public static string TemplatePresetName(int index) => index switch
+    {
+        0 => Ko ? "마크다운" : "Markdown",
+        1 => Ko ? "마크다운 + 크기 (Jekyll)" : "Markdown + size (Jekyll)",
+        _ => "HTML <img>",
+    };
+    public static string ImageAltLabel => Ko ? "대체 텍스트" : "Alt text";
+    public static string MarkdownPreview(string tag) => Ko ? $"복사 예시: {tag}" : $"Copy example: {tag}";
+    public static string ImageWidthLabel => Ko ? "너비 (px)" : "Width (px)";
+    public static string ImageHeightLabel => Ko ? "높이 (px)" : "Height (px)";
+    public static string SizeAuto => Ko ? "자동" : "Auto";
     public static string LanguageLabel => Ko ? "언어" : "Language";
     public static string CopyMarkdownCheck
         => Ko ? "저장 후 마크다운 태그를 클립보드에 복사" : "Copy markdown tag to clipboard after saving";

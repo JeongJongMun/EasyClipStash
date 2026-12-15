@@ -11,6 +11,15 @@ public sealed class SettingsForm : Form
     private static readonly TextExtension[] TextExts = { TextExtension.Txt, TextExtension.Md };
     private static readonly ImageFormatKind[] ImageFormats = { ImageFormatKind.Png, ImageFormatKind.Jpg };
 
+    // 콤보 항목 이름은 L.TemplatePresetName(i). 마지막 콤보 항목은 '직접 입력'.
+    // 첫 프리셋은 AppConfig의 기본 템플릿과 같아야 한다.
+    private static readonly string[] TemplatePresets =
+    {
+        "![{alt}]({url})",
+        "![{alt}]({url}){: width=\"{width}\" height=\"{height}\"}",
+        "<img src=\"{url}\" width=\"{width}\" height=\"{height}\" alt=\"{alt}\">",
+    };
+
     private const int SidebarWidth = 160;
 
     // 입력 컨트롤
@@ -22,7 +31,16 @@ public sealed class SettingsForm : Form
     private readonly DarkComboBox _textExtCombo = new() { Width = 200 };
     private readonly CheckBox _copyMarkdownCheck = new() { AutoSize = true, Margin = new Padding(6, 8, 3, 3) };
     private readonly DarkTextBox _urlPrefixBox = new() { Width = 300 };
-    private readonly DarkTextBox _templateBox = new() { Width = 300 };
+    private readonly DarkComboBox _templatePresetCombo = new() { Width = 220 };
+    private readonly DarkTextBox _templateBox = new() { Width = 420 };
+    private readonly DarkTextBox _imageAltBox = new() { Width = 220 };
+    private readonly Label _markdownPreviewLabel = new() { AutoSize = true, MaximumSize = new Size(530, 0), Tag = Theme.MutedTag, Margin = new Padding(6, 6, 3, 6) };
+    private readonly FlowLayoutPanel _templateRow;   // '직접 입력'일 때만 보인다
+    private readonly DarkNumericUpDown _imageWidthBox = new() { Width = 80, Minimum = 1, Maximum = 10_000 };
+    private readonly DarkNumericUpDown _imageHeightBox = new() { Width = 80, Minimum = 1, Maximum = 10_000 };
+    private readonly CheckBox _imageWidthAuto = new() { AutoSize = true, Margin = new Padding(8, 6, 3, 3) };
+    private readonly CheckBox _imageHeightAuto = new() { AutoSize = true, Margin = new Padding(8, 6, 3, 3) };
+    private const int DefaultImageSize = 1000;   // '자동'일 때 숫자 칸에 보여 둘 값
 
     // 이름 규칙 (이미지/텍스트 각각 독립) — OS가 그리는 TabControl은 다크로 칠할 수 없어
     // 사이드바와 같은 토글 버튼 방식으로 전환한다.
@@ -42,7 +60,11 @@ public sealed class SettingsForm : Form
     private readonly Label _textFolderHintLabel = HintLabel();
     private readonly Label _textExtLabel = FieldLabel();
     private readonly Label _urlPrefixLabel = FieldLabel();
+    private readonly Label _templatePresetLabel = FieldLabel();
     private readonly Label _templateLabel = FieldLabel();
+    private readonly Label _imageWidthLabel = FieldLabel();
+    private readonly Label _imageHeightLabel = FieldLabel();
+    private readonly Label _imageAltLabel = FieldLabel();
     // 알림 위치 (3x3 아홉 방향)
     private readonly Label _notificationSectionLabel = SectionLabel();
     private readonly Label _notificationPositionLabel = FieldLabel();
@@ -90,6 +112,9 @@ public sealed class SettingsForm : Form
         ClientSize = new Size(740, 520);
 
         _languageCombo.Items.AddRange(new object[] { L.DisplayName(Lang.Korean), L.DisplayName(Lang.English) });
+        for (int i = 0; i <= TemplatePresets.Length; i++)
+            _templatePresetCombo.Items.Add(TemplatePresetName(i));
+        _templateRow = Row(_templateLabel, _templateBox);   // LoadFromConfig가 표시 여부를 정하므로 먼저 만든다
         CreatePositionButtons();   // LoadFromConfig가 이 버튼들을 칠하므로 먼저 만든다
 
         LoadFromConfig(current);
@@ -97,11 +122,22 @@ public sealed class SettingsForm : Form
         // ── 이벤트 ──
         _hotkeyBox.KeyDown += OnHotkeyBoxKeyDown;
         _languageCombo.SelectedIndexChanged += (_, _) => { L.Current = SelectedLanguage; ApplyStrings(); UpdatePreview(); };
-        foreach (var c in new Control[] { _savePathBox, _textPathBox, _urlPrefixBox, _templateBox })
+        foreach (var c in new Control[] { _savePathBox, _textPathBox, _urlPrefixBox, _templateBox, _imageAltBox })
             c.TextChanged += (_, _) => UpdatePreview();
         _textExtCombo.SelectedIndexChanged += (_, _) => UpdatePreview();
         _imageFormatCombo.SelectedIndexChanged += (_, _) => UpdatePreview();
         _copyMarkdownCheck.CheckedChanged += (_, _) => UpdateMarkdownEnabled();
+        _imageWidthAuto.CheckedChanged += (_, _) => { UpdateMarkdownEnabled(); UpdatePreview(); };
+        _imageHeightAuto.CheckedChanged += (_, _) => { UpdateMarkdownEnabled(); UpdatePreview(); };
+        _imageWidthBox.ValueChanged += (_, _) => UpdatePreview();
+        _imageHeightBox.ValueChanged += (_, _) => UpdatePreview();
+        _templatePresetCombo.SelectedIndexChanged += (_, _) =>
+        {
+            int i = _templatePresetCombo.SelectedIndex;
+            if (i >= 0 && i < TemplatePresets.Length)
+                _templateBox.Text = TemplatePresets[i];
+            UpdateMarkdownEnabled();
+        };
         _imageNaming.Changed += UpdatePreview;
         _textNaming.Changed += UpdatePreview;
         _browseImageButton.Click += (_, _) => Browse(_savePathBox, L.FolderPickerDescription);
@@ -182,7 +218,12 @@ public sealed class SettingsForm : Form
             _markdownSectionLabel,
             _copyMarkdownCheck,
             Row(_urlPrefixLabel, _urlPrefixBox),
-            Row(_templateLabel, _templateBox)));
+            Row(_templatePresetLabel, _templatePresetCombo),
+            _templateRow,
+            Row(_imageWidthLabel, _imageWidthBox, _imageWidthAuto),
+            Row(_imageHeightLabel, _imageHeightBox, _imageHeightAuto),
+            Row(_imageAltLabel, _imageAltBox),
+            _markdownPreviewLabel));
 
         // 페이지 3: 텍스트 설정
         _pages[3] = Page(3, Stack(
@@ -428,6 +469,13 @@ public sealed class SettingsForm : Form
         _copyMarkdownCheck.Checked = cfg.CopyMarkdownToClipboard;
         _urlPrefixBox.Text = cfg.MarkdownUrlPrefix;
         _templateBox.Text = cfg.MarkdownTemplate;
+        _imageAltBox.Text = cfg.MarkdownImageAlt;
+        _imageWidthAuto.Checked = cfg.MarkdownImageWidth is null;
+        _imageWidthBox.Value = Math.Clamp(cfg.MarkdownImageWidth ?? DefaultImageSize, 1, 10_000);
+        _imageHeightAuto.Checked = cfg.MarkdownImageHeight is null;
+        _imageHeightBox.Value = Math.Clamp(cfg.MarkdownImageHeight ?? DefaultImageSize, 1, 10_000);
+        int preset = Array.IndexOf(TemplatePresets, cfg.MarkdownTemplate);
+        _templatePresetCombo.SelectedIndex = preset < 0 ? TemplatePresets.Length : preset;   // 프리셋과 다르면 '직접 입력'
         _autoCheckUpdateCheck.Checked = cfg.CheckUpdateOnStartup;
         FillEnumCombo(_textExtCombo, TextExts, cfg.TextExtension, e => L.TextExtName(e));
         FillEnumCombo(_imageFormatCombo, ImageFormats, cfg.ImageFormat, k => L.ImageFormatName(k));
@@ -444,8 +492,19 @@ public sealed class SettingsForm : Form
         bool on = _copyMarkdownCheck.Checked;
         _urlPrefixLabel.Enabled = on;
         _urlPrefixBox.Enabled = on;
-        _templateLabel.Enabled = on;
+        _templatePresetLabel.Enabled = on;
+        _templatePresetCombo.Enabled = on;
+        _templateRow.Visible = _templatePresetCombo.SelectedIndex == TemplatePresets.Length;
         _templateBox.Enabled = on;
+        _imageAltLabel.Enabled = _imageAltBox.Enabled = on;
+        _markdownPreviewLabel.Visible = on;
+
+        // 크기 칸은 템플릿이 {width}·{height}를 쓸 수 있을 때만 (첫 프리셋은 크기 없음)
+        bool sizeOn = on && _templatePresetCombo.SelectedIndex != 0;
+        _imageWidthLabel.Enabled = _imageHeightLabel.Enabled = sizeOn;
+        _imageWidthAuto.Enabled = _imageHeightAuto.Enabled = sizeOn;
+        _imageWidthBox.Enabled = sizeOn && !_imageWidthAuto.Checked;
+        _imageHeightBox.Enabled = sizeOn && !_imageHeightAuto.Checked;
     }
 
     /// <summary>확인 후 모든 컨트롤을 기본값으로 되돌린다. '저장'을 눌러야 실제 반영된다.</summary>
@@ -496,7 +555,16 @@ public sealed class SettingsForm : Form
         _textFolderHintLabel.Text = L.TextFolderHint;
         _textExtLabel.Text = L.TextExtLabel;
         _urlPrefixLabel.Text = L.UrlPrefixLabel;
-        _templateLabel.Text = L.TemplateLabel;
+        _templatePresetLabel.Text = L.TemplateLabel;
+        _templateLabel.Text = "";   // 드롭다운 바로 아래 칸이라 라벨 없이 들여쓰기만 맞춘다
+        _imageAltLabel.Text = L.ImageAltLabel;
+        _imageWidthLabel.Text = L.ImageWidthLabel;
+        _imageHeightLabel.Text = L.ImageHeightLabel;
+        _imageWidthAuto.Text = _imageHeightAuto.Text = L.SizeAuto;
+        int selectedPreset = _templatePresetCombo.SelectedIndex;   // 항목 글자를 바꾸면 선택이 풀릴 수 있어 되살린다
+        for (int i = 0; i <= TemplatePresets.Length; i++)
+            _templatePresetCombo.Items[i] = TemplatePresetName(i);
+        _templatePresetCombo.SelectedIndex = selectedPreset;
         _copyMarkdownCheck.Text = L.CopyMarkdownCheck;
         _browseImageButton.Text = L.Browse;
         _browseTextButton.Text = L.Browse;
@@ -548,11 +616,17 @@ public sealed class SettingsForm : Form
         CopyMarkdownToClipboard = _copyMarkdownCheck.Checked,
         MarkdownUrlPrefix = _urlPrefixBox.Text.Trim(),
         MarkdownTemplate = _templateBox.Text,
+        MarkdownImageAlt = _imageAltBox.Text,
+        MarkdownImageWidth = _imageWidthAuto.Checked ? null : (int)_imageWidthBox.Value,
+        MarkdownImageHeight = _imageHeightAuto.Checked ? null : (int)_imageHeightBox.Value,
         ImageNaming = _imageNaming.ToConfig(),
         TextNaming = _textNaming.ToConfig(),
         TextSavePath = _textPathBox.Text.Trim(),
         TextExtension = TextExts[_textExtCombo.SelectedIndex],
     };
+
+    private static string TemplatePresetName(int index)
+        => index < TemplatePresets.Length ? L.TemplatePresetName(index) : L.TemplateCustom;
 
     /// <summary>이미지·텍스트의 다음 파일명을 각 이름 규칙 탭에 표시한다.</summary>
     private void UpdatePreview()
@@ -561,8 +635,9 @@ public sealed class SettingsForm : Form
         {
             var cfg = BuildConfigFromUi();
             var now = DateTime.Now;
-            _imageNaming.SetPreview(L.ImagePreview(
-                FileNamer.PreviewName(cfg.ImageNaming, cfg.ImageSavePath, FileNamer.Extension(cfg.ImageFormat), now)));
+            string imageName = FileNamer.PreviewName(cfg.ImageNaming, cfg.ImageSavePath, FileNamer.Extension(cfg.ImageFormat), now);
+            _imageNaming.SetPreview(L.ImagePreview(imageName));
+            _markdownPreviewLabel.Text = L.MarkdownPreview(cfg.BuildMarkdown(imageName));
             _textNaming.SetPreview(L.TextPreview(
                 FileNamer.PreviewName(cfg.TextNaming, cfg.EffectiveTextSavePath, FileNamer.Extension(cfg.TextExtension), now)));
         }
@@ -570,6 +645,7 @@ public sealed class SettingsForm : Form
         {
             _imageNaming.SetPreview(ex.Message);
             _textNaming.SetPreview(ex.Message);
+            _markdownPreviewLabel.Text = ex.Message;
         }
     }
 

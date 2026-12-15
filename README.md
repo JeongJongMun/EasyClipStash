@@ -19,7 +19,7 @@ Windows does save your screen captures automatically. But the filename is always
 - **Saves both images and text** — press the hotkey and the app checks the clipboard: an image is saved as an image file, text as a text file
 - **Automatic file naming** — number them sequentially or stamp them with the date and time, with separate rules for images and text
 - **Separate destinations** — images and text can go to different folders
-- **Markdown tag on the clipboard** — after saving an image, a tag like `![](/assets/img/0.png)` is placed on the clipboard, ready to paste into a post
+- **Markdown tag on the clipboard** — after saving an image, a tag like `![img](/assets/img/0.png)` is placed on the clipboard, ready to paste into a post
 - **Jump to the file** — click the save notification and Explorer opens with the saved file selected
 - **Automatic updates** — the app tells you when a new version is out and updates itself from the settings window
 - **English and Korean**
